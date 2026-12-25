@@ -13,6 +13,6 @@ Lido pela ponte (ação andamento) e pela janela ao vivo. Linha do lote com ✅ 
 
 Fase 1 · Lote 2 · branch task-2-leitura-banco (sai de main)
 
-- [ ] 1/3 · Pendentes no git e a junção do TASK-1 ao main
+- [x] 1/3 · Pendentes no git e a junção do TASK-1 ao main · 15:19 · uv run pytest com a junção sem gravar: 3 passaram; junção 8d0536b no main (antes em 83af826), sem conflito
 - [ ] 2/3 · Leitura de CPU e memória (monitor\reader.py)
 - [ ] 3/3 · Banco SQLite com sessões e leituras (monitor\database.py)
