@@ -1,10 +1,10 @@
 ---
 id: TASK-1
 title: Esqueleto do projeto
-status: Em execução
+status: Em teste
 assignee: []
 created_date: '2026-12-25T14:54:26Z'
-updated_date: '2026-12-25T14:54:35Z'
+updated_date: '2026-12-25T14:56:13Z'
 labels: []
 dependencies: []
 ordinal: 1000

@@ -78,7 +78,7 @@ Texto ao dono, mensagens de commit e documentação em `pt-BR`; termos técnicos
 # Este projeto
 
 - **Projeto:** Monitor do laptop
-- **Comando de testes (na raiz do projeto):** `<comando de testes do projeto>`
+- **Comando de testes (na raiz do projeto):** `uv run pytest`
 - **Timeout dos testes:** 590 s
 - **Ponte:** servidor `ponte-monitor`, tools com o prefixo `ponte_ml_`
 
