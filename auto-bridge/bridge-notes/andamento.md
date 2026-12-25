@@ -15,6 +15,6 @@ Lido pela ponte (ação andamento) e pela janela ao vivo. Linha do lote com ✅ 
 Fase 1 · Lote 3 · branch task-3-pagina-monitor (sai de main)
 
 - [x] 1/4 · Pendentes no git e a junção do TASK-2 ao main · 15:52 · uv run pytest com a junção sem gravar: 56 passaram; junção e48eaf4 no main (antes em 8d0536b), sem conflito; pendentes em 649e87d
-- [ ] 2/4 · O monitoramento por trás da página (monitor\server.py, sem HTTP)
+- [x] 2/4 · O monitoramento por trás da página (monitor\server.py, sem HTTP) · 15:56 · uv run pytest: 79 passaram (antes: erro de coleta, sem monitor.server); relógio e Reader falsos, nenhum teste espera 30 s
 - [ ] 3/4 · Servidor HTTP e página (monitor\page.html)
 - [ ] 4/4 · Atalho abrir-monitor.cmd e README
