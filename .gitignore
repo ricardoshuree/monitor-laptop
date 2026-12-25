@@ -1,0 +1,6 @@
+auto-bridge/tools-bridge/.venv/
+auto-bridge/bridge-notes/execucoes/
+auto-bridge/tools-bridge/observa/.observa.log
+__pycache__/
+x_backup/
+auto-bridge/bridge-notes/instalacao.json
