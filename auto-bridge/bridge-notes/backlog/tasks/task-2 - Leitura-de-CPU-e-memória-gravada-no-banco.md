@@ -1,7 +1,7 @@
 ---
 id: TASK-2
 title: Leitura de CPU e memória gravada no banco
-status: Em teste
+status: Entregue
 assignee: []
 created_date: '2026-12-25T14:54:33Z'
 updated_date: '2026-12-25T18:22:47Z'
