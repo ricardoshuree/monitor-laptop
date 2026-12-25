@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor do laptop</title>
+<style>
+body { margin: 0; }
+button:focus-visible { outline: 3px solid #17202a; outline-offset: 3px; }
+.page { min-height: 800px; box-sizing: border-box; background: #eef1f4; color: #17202a; font-family: 'Segoe UI', system-ui, sans-serif; padding: 40px 32px; }
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; }
+.titles { display: flex; flex-direction: column; gap: 6px; }
+h1 { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 600; }
+.status { margin: 0; font-size: 18px; line-height: 1.4; color: #46525f; }
+.toggle { min-width: 176px; min-height: 60px; padding: 0 32px; border: 2px solid #17202a; border-radius: 8px; font-family: inherit; font-size: 22px; font-weight: 600; cursor: pointer; background: #17202a; color: #ffffff; }
+.toggle.is-running { background: #ffffff; color: #17202a; }
+.toggle:disabled { cursor: not-allowed; opacity: 0.5; }
+.alert { background: #fdeceb; border: 1px solid #a3231c; border-radius: 8px; padding: 16px 20px; font-size: 18px; line-height: 1.45; color: #7c1a15; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+.card { background: #ffffff; border-radius: 8px; padding: 24px 28px; display: flex; flex-direction: column; gap: 4px; }
+.card h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.card h2.cpu { color: #1b57b0; }
+.card h2.mem { color: #a84a06; }
+.big { font-size: 76px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.detail { font-size: 16px; line-height: 1.4; color: #46525f; }
+.chart { background: #ffffff; border-radius: 8px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+.chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; }
+.chart-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.legend { display: flex; gap: 24px; font-size: 16px; }
+.legend-item { display: flex; align-items: center; gap: 8px; }
+.swatch { width: 26px; height: 0; }
+.swatch.cpu { border-top: 4px solid #1b57b0; }
+.swatch.mem { border-top: 4px dashed #a84a06; }
+.plot { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px 10px; }
+.axis { height: 260px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 14px; line-height: 1; color: #46525f; }
+.area { position: relative; height: 260px; }
+.area svg { display: block; width: 100%; height: 260px; }
+.empty { position: absolute; left: 0; right: 0; top: 76px; text-align: center; font-size: 18px; color: #46525f; }
+.empty span { background: #ffffff; padding: 4px 12px; }
+.times { display: flex; justify-content: space-between; min-height: 18px; font-size: 14px; color: #46525f; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="wrap">
+
+<div class="top">
+<div class="titles">
+<h1>Monitor do laptop</h1>
+<p id="status" class="status" aria-live="polite">Conectando ao programa…</p>
+</div>
+<button id="toggle" class="toggle" type="button" disabled>Iniciar</button>
+</div>
+
+<div id="closed" class="alert" role="alert" hidden>O programa foi encerrado. Abra de novo pelo abrir-monitor.cmd.</div>
+<div id="error" class="alert" role="alert" hidden><strong>A leitura parou.</strong> <span id="error-text"></span></div>
+
+<div class="cards">
+<div class="card">
+<h2 class="cpu">CPU</h2>
+<div id="cpu-now" class="big">–</div>
+<div id="cpu-detail" class="detail">sem leitura</div>
+</div>
+<div class="card">
+<h2 class="mem">Memória</h2>
+<div id="mem-now" class="big">–</div>
+<div id="mem-detail" class="detail">sem leitura</div>
+</div>
+</div>
+
+<div class="chart">
+<div class="chart-head">
+<h2>Desde o último Iniciar</h2>
+<div class="legend">
+<div class="legend-item"><span class="swatch cpu" aria-hidden="true"></span>CPU</div>
+<div class="legend-item"><span class="swatch mem" aria-hidden="true"></span>Memória</div>
+</div>
+</div>
+<div class="plot">
+<div class="axis"><span>100%</span><span>50%</span><span>0%</span></div>
+<div class="area">
+<svg role="img" aria-label="Gráfico de linhas com o uso de CPU e memória, de 0 a 100%" viewBox="0 0 1000 260" preserveAspectRatio="none">
+<path d="M0 1H1000M0 130H1000M0 259H1000" stroke="#cfd6dd" stroke-width="1" fill="none" vector-effect="non-scaling-stroke"></path>
+<path id="mem-path" d="M0 0" stroke="#a84a06" stroke-width="3" stroke-dasharray="9 5" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"></path>
+<path id="cpu-path" d="M0 0" stroke="#1b57b0" stroke-width="3" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"></path>
+</svg>
+<div id="empty" class="empty"><span>O gráfico aparece quando você apertar Iniciar.</span></div>
+</div>
+<span></span>
+<div class="times"><span id="time-start"></span><span id="time-end"></span></div>
+</div>
+</div>
+
+</div>
+</div>
+<script>
+'use strict';
+// Tudo o que vem do servidor entra como texto (textContent), nunca como HTML.
+// O botão mostra só o estado que o servidor informa; sem conexão, fica desativado.
+const GAP_MS = 6000;        // pausa de mais de 6 segundos entre leituras quebra a linha do gráfico
+const MIN_SPAN_MS = 60000;  // o gráfico mostra ao menos 1 minuto, como no desenho
+
+const el = (id) => document.getElementById(id);
+const ui = {
+  status: el('status'), toggle: el('toggle'), closed: el('closed'), error: el('error'), errorText: el('error-text'),
+  cpuNow: el('cpu-now'), cpuDetail: el('cpu-detail'), memNow: el('mem-now'), memDetail: el('mem-detail'),
+  cpuPath: el('cpu-path'), memPath: el('mem-path'), empty: el('empty'),
+  timeStart: el('time-start'), timeEnd: el('time-end')
+};
+
+let state = null;       // o último estado recebido do servidor
+let readings = [];      // as leituras desde o último Iniciar
+let connected = false;  // a conexão de eventos está aberta e já mandou o estado
+let lost = false;       // a conexão caiu: o programa foi encerrado
+let pending = false;    // um pedido de iniciar ou parar está a caminho
+
+function percent(v) { return v.toFixed(0) + '%'; }
+function gb(mb) { return (mb / 1024).toFixed(1).replace('.', ','); }
+function duration(ms) {
+  const seg = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(seg / 60) + ' min ' + String(seg % 60).padStart(2, '0') + ' s';
+}
+function clock(t) { return new Date(t).toLocaleTimeString('pt-BR'); }
+function time(iso) { return iso ? Date.parse(iso) : null; }
+
+function errorDetail(error) {
+  let message = String(error.message || '');
+  if (message.indexOf('database is locked') !== -1) {
+    message = 'o banco está travado por outro programa (database is locked)';
+  }
+  let what = 'Erro inesperado no programa: ';
+  if (error.kind === 'storage') what = 'Não foi possível gravar: ';
+  else if (error.kind === 'read') what = 'Não foi possível ler a CPU e a memória: ';
+  return what + message + '. As leituras anteriores estão salvas. Aperte Iniciar para tentar de novo.';
+}
+
+function renderStatus() {
+  if (!state) return;
+  const start = time(state.started_at);
+  const stop = time(state.stopped_at);
+  let text = 'Parado. Nada está sendo lido.';
+  if (state.running && start !== null) text = 'Lendo há ' + duration(Date.now() - start);
+  else if (state.error && start !== null && stop !== null) text = 'Parado por erro, depois de ' + duration(stop - start);
+  else if (start !== null && stop !== null) text = 'Parado. A última sessão durou ' + duration(stop - start);
+  ui.status.textContent = text;
+}
+
+function linePath(key, times, t0, span) {
+  let d = '';
+  let previous = null;
+  for (let i = 0; i < readings.length; i++) {
+    const t = times[i];
+    const x = ((t - t0) / span * 1000).toFixed(1);
+    const y = (259 - readings[i][key] * 2.58).toFixed(1);
+    const breakLine = previous === null || t - previous > GAP_MS;
+    d += (breakLine ? 'M' : 'L') + x + ' ' + y;
+    previous = t;
+  }
+  return d || 'M0 0';
+}
+
+function renderChart() {
+  const times = readings.map((r) => Date.parse(r.read_at));
+  if (!readings.length) {
+    ui.cpuPath.setAttribute('d', 'M0 0');
+    ui.memPath.setAttribute('d', 'M0 0');
+    ui.empty.hidden = false;
+    ui.timeStart.textContent = '';
+    ui.timeEnd.textContent = '';
+    return;
+  }
+  const started = state ? time(state.started_at) : null;
+  const t0 = started !== null ? Math.min(started, times[0]) : times[0];
+  const span = Math.max(times[times.length - 1] - t0, MIN_SPAN_MS);
+  ui.cpuPath.setAttribute('d', linePath('cpu_percent', times, t0, span));
+  ui.memPath.setAttribute('d', linePath('memory_percent', times, t0, span));
+  ui.empty.hidden = true;
+  ui.timeStart.textContent = clock(t0);
+  ui.timeEnd.textContent = clock(t0 + span);
+}
+
+function renderValues() {
+  const last = readings[readings.length - 1];
+  const running = Boolean(state && state.running);
+  if (!last) {
+    ui.cpuNow.textContent = '–';
+    ui.memNow.textContent = '–';
+    ui.cpuDetail.textContent = 'sem leitura';
+    ui.memDetail.textContent = 'sem leitura';
+    return;
+  }
+  const when = running ? 'em uso agora' : 'na última leitura';
+  ui.cpuNow.textContent = percent(last.cpu_percent);
+  ui.memNow.textContent = percent(last.memory_percent);
+  ui.cpuDetail.textContent = when;
+  ui.memDetail.textContent = gb(last.memory_used_mb) + ' de ' + gb(last.memory_total_mb) + ' GB ' + when;
+}
+
+function render() {
+  const running = Boolean(state && state.running);
+  ui.toggle.textContent = running ? 'Parar' : 'Iniciar';
+  ui.toggle.classList.toggle('is-running', running);
+  ui.toggle.disabled = !connected || !state || pending;
+  ui.closed.hidden = !lost;
+  if (state && state.error) {
+    ui.errorText.textContent = errorDetail(state.error);
+    ui.error.hidden = false;
+  } else {
+    ui.error.hidden = true;
+  }
+  renderStatus();
+  renderValues();
+  renderChart();
+}
+
+function applyState(next) {
+  if (!state || next.started_at !== state.started_at) readings = [];  // novo Iniciar: o gráfico recomeça
+  state = next;
+}
+
+function handle(message) {
+  if (message.type === 'snapshot') {
+    state = message.state;
+    readings = Array.isArray(message.state.readings) ? message.state.readings : [];
+    connected = true;
+    lost = false;
+  } else if (message.type === 'state') {
+    applyState(message.state);
+  } else if (message.type === 'reading') {
+    if (state && state.running) readings.push(message.reading);
+  } else if (message.type === 'closed') {
+    connected = false;
+    lost = true;
+  }
+  render();
+}
+
+async function toggle() {
+  if (!connected || !state || pending) return;
+  pending = true;
+  render();
+  try {
+    const response = await fetch(state.running ? '/stop' : '/start', { method: 'POST', cache: 'no-store' });
+    if (response.ok) applyState(await response.json());
+  } catch (e) {
+    // sem resposta: a conexão de eventos mostra a queda
+  }
+  pending = false;
+  render();
+}
+
+function connect() {
+  const events = new EventSource('/events');
+  events.onmessage = (event) => {
+    let message;
+    try { message = JSON.parse(event.data); } catch (e) { return; }
+    handle(message);
+  };
+  events.onerror = () => {
+    connected = false;
+    lost = true;
+    render();
+  };
+}
+
+ui.toggle.addEventListener('click', toggle);
+setInterval(renderStatus, 1000);
+connect();
+</script>
+</body>
+</html>

@@ -7,17 +7,27 @@ Regras (RQ-1, RQ-3, RQ-4 e RQ-7):
 - Sem nenhuma página por 30 segundos (relógio monotônico), a sessão fecha com page_closed e o programa se encerra.
 - Falha de leitura ou de gravação para a leitura, tenta fechar a sessão com error e guarda o motivo para a página;
   o programa continua ligado, e iniciar tenta de novo.
+
+HTTP (RQ-2, RQ-5, RQ-6 e RQ-8): só em 127.0.0.1:8710. GET / (a página), GET /events (server-sent events), GET /state,
+POST /start e POST /stop; o resto é 404. Host estranho é recusado; POST exige Origin deste endereço; /events recusa
+outro site. Sem CORS; o Content-Security-Policy só aceita os blocos da própria página e conexões ao próprio endereço.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import queue
 import sqlite3
+import sys
 import threading
 import time
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit
 
 from monitor import database
 from monitor.database import StorageError
@@ -107,6 +117,7 @@ class MonitorCore:
             "started_at": self._started_at,
             "stopped_at": self._stopped_at,
             "error": dict(self._error) if self._error else None,
+            "pages": self._pages,
         }
         if include_readings:
             state["readings"] = list(self._readings)
@@ -133,6 +144,7 @@ class MonitorCore:
         except (ReadError, StorageError) as exc:
             self._reader = None
             self._session_id = None
+            self._started_at = None
             self._error = {"kind": "read" if isinstance(exc, ReadError) else "storage", "message": str(exc)}
             self._announce_state()
             return self.snapshot()
@@ -385,3 +397,209 @@ class MonitorService:
             self._subscribers.clear()
             if self._on_exit is not None:
                 self._on_exit()
+
+
+# --- HTTP (RQ-2, RQ-5, RQ-6 e RQ-8) ----------------------------------------------------------------------------------
+
+APP_NAME = "monitor-laptop"
+HOST = "127.0.0.1"
+PORT = 8710
+PAGE_PATH = Path(__file__).with_name("page.html")
+HEARTBEAT_SECONDS = 2.0
+MAX_BODY_BYTES = 1024
+
+
+def _inline_hash(html: str, tag: str) -> str:
+    """Hash sha256 do bloco <tag> da página, para o Content-Security-Policy aceitar só ele."""
+    start = html.index(f"<{tag}>") + len(tag) + 2
+    end = html.index(f"</{tag}>", start)
+    digest = hashlib.sha256(html[start:end].encode("utf-8")).digest()
+    return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
+
+
+def load_page(path: Path = PAGE_PATH) -> tuple[bytes, str]:
+    """Lê a página (fim de linha LF, como o navegador vê) e monta o Content-Security-Policy dela."""
+    html = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    csp = "; ".join(
+        [
+            "default-src 'none'",
+            f"script-src {_inline_hash(html, 'script')}",
+            f"style-src {_inline_hash(html, 'style')}",
+            "connect-src 'self'",
+            "base-uri 'none'",
+            "form-action 'none'",
+            "frame-ancestors 'none'",
+        ]
+    )
+    return html.encode("utf-8"), csp
+
+
+class MonitorHTTPServer(ThreadingHTTPServer):
+    """Servidor HTTP só em 127.0.0.1; cada pedido numa thread, que pede ao MonitorService."""
+
+    daemon_threads = True
+    allow_reuse_address = False
+
+    def __init__(self, service: MonitorService, port: int) -> None:
+        self.service = service
+        self.page, self.csp = load_page()
+        super().__init__((HOST, port), MonitorRequestHandler)
+
+    def handle_error(self, request, client_address) -> None:
+        """Conexão derrubada pelo navegador (aba fechada) não é erro; o resto segue o padrão da biblioteca."""
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
+
+    def allowed_hosts(self) -> set[str]:
+        port = self.server_address[1]
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def allowed_origins(self) -> set[str]:
+        return {f"http://{host}" for host in self.allowed_hosts()}
+
+
+def make_server(service: MonitorService, host: str = HOST, port: int = PORT) -> MonitorHTTPServer:
+    """Cria o servidor; só aceita 127.0.0.1 (RQ-6). port=0: o sistema escolhe uma porta livre (testes)."""
+    if host != HOST:
+        raise ValueError(f"o monitor só atende em {HOST}, não em {host!r}")
+    return MonitorHTTPServer(service, port)
+
+
+class MonitorRequestHandler(BaseHTTPRequestHandler):
+    server: MonitorHTTPServer
+    server_version = "monitor-laptop"
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format, *args) -> None:  # noqa: A002 - nome da biblioteca
+        pass  # a janela preta não se enche de linhas a cada pedido
+
+    # --- respostas ----------------------------------------------------------------------------------------------
+
+    def _common_headers(self) -> None:
+        self.send_header("Content-Security-Policy", self.server.csp)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+
+    def _send(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self._common_headers()
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_json(self, status: int, data) -> None:
+        self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
+    def _send_text(self, status: int, text: str) -> None:
+        self._send(status, text.encode("utf-8"), "text/plain; charset=utf-8")
+
+    # --- conferências de segurança (RQ-6) -----------------------------------------------------------------------
+
+    def _host_ok(self) -> bool:
+        return self.headers.get("Host", "") in self.server.allowed_hosts()
+
+    def _origin_ok(self, required: bool) -> bool:
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return not required
+        return origin in self.server.allowed_origins()
+
+    def _fetch_site_ok(self) -> bool:
+        site = self.headers.get("Sec-Fetch-Site")
+        return site is None or site == "same-origin"
+
+    def _path(self) -> str:
+        return urlsplit(self.path).path
+
+    # --- caminhos -----------------------------------------------------------------------------------------------
+
+    def do_GET(self) -> None:
+        if not self._host_ok():
+            self._send_text(403, "recusado: endereço diferente de 127.0.0.1")
+            return
+        path = self._path()
+        if path == "/":
+            self._send(200, self.server.page, "text/html; charset=utf-8")
+        elif path == "/state":
+            state = self.server.service.state()
+            if state is None:
+                self._send_text(503, "o programa está encerrando")
+                return
+            self._send_json(200, {"app": APP_NAME, "state": state})
+        elif path == "/events":
+            self._events()
+        else:
+            self._send_text(404, "não encontrado")
+
+    def do_POST(self) -> None:
+        if not self._host_ok() or not self._origin_ok(required=True):
+            self._send_text(403, "recusado: pedido de fora desta página")
+            return
+        length = self.headers.get("Content-Length", "0")
+        try:
+            size = int(length)
+        except ValueError:
+            self._send_text(400, "Content-Length inválido")
+            return
+        if size < 0 or size > MAX_BODY_BYTES:
+            self._send_text(413, "corpo grande demais")
+            return
+        if size:
+            self.rfile.read(size)
+        path = self._path()
+        if path == "/start":
+            state = self.server.service.request_start()
+        elif path == "/stop":
+            state = self.server.service.request_stop()
+        else:
+            self._send_text(404, "não encontrado")
+            return
+        if state is None:
+            self._send_text(503, "o programa está encerrando")
+            return
+        state.pop("readings", None)
+        self._send_json(200, state)
+
+    def _events(self) -> None:
+        """Server-sent events: o estado e as leituras desde o último iniciar; depois, cada novidade."""
+        if not self._origin_ok(required=False) or not self._fetch_site_ok():
+            self._send_text(403, "recusado: pedido de outro site")
+            return
+        subscribed = self.server.service.subscribe()
+        if subscribed is None:
+            self._send_text(503, "o programa está encerrando")
+            return
+        events, snapshot = subscribed
+        try:
+            self.send_response(200)
+            self._common_headers()
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            self._write_event({"type": "snapshot", "state": snapshot})
+            while True:
+                try:
+                    event = events.get(timeout=HEARTBEAT_SECONDS)
+                except queue.Empty:
+                    # Sinal de vida: é na tentativa de envio que a página fechada é percebida.
+                    self.wfile.write(b": vivo\n\n")
+                    self.wfile.flush()
+                    continue
+                if event is None:
+                    self._write_event({"type": "closed"})
+                    break
+                self._write_event(event)
+        except OSError:
+            pass  # a página fechou a conexão
+        finally:
+            self.server.service.unsubscribe(events)
+
+    def _write_event(self, event: dict) -> None:
+        data = json.dumps(event, ensure_ascii=False)
+        self.wfile.write(f"data: {data}\n\n".encode("utf-8"))
+        self.wfile.flush()
