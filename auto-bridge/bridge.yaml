@@ -28,7 +28,7 @@ execucao:
   porta_reservada: null             # porta do app do projeto, se houver (ex.: 8700)
   porta_observa: 8702               # porta do módulo observa deste projeto, única por máquina (ex.: 8701)
 dados:
-  pasta_fora_do_git: null           # pasta de dados que nunca é versionada (ex.: "dados\\"), se houver
+  pasta_fora_do_git: "dados\\"     # pasta de dados que nunca é versionada (ex.: "dados\\"), se houver
 custo:
   teto_lote_usd: null               # aviso: o painel avisa ao passar e o placar marca; nunca para o lote (vazio até haver lotes medidos)
   parada_lote_usd: null             # parada automática, opcional: null desligada (o padrão); em US$, ao chegar no limite o lote para no fim do item em curso (aba Configurações)

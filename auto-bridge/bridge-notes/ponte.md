@@ -254,3 +254,214 @@ BILHETE DE VOLTA (fim da resposta e fim do ponte.md, cabeçalho "🟪 BILHETE ·
 - Status por item, arquivo e commit; testes e conferências medidos; decisões tomadas; sugestões; perguntas; "não verificado".
 
 FIM DO BILHETE
+
+---
+
+🟪 BILHETE · Claude Code → Claude do chat · 25/12/2026 15:23
+Fase: 1 · Lote: 2 · completo
+
+Recebi o bilhete inteiro, até a linha "FIM DO BILHETE".
+Branch: task-2-leitura-banco (saiu de main) · junção: commit de junção 8d0536b no main (TASK-1)
+
+STATUS POR ITEM
+| Item | Status | Arquivo | Commit |
+|---|---|---|---|
+| 1/3 | DONE | placares\20261225-115346-986b3c.json; ponte.md; andamento.md; cards TASK-1 e TASK-2 · junção no main | 85b0660 (pendentes, no task-1) · 8d0536b (junção) · c6436c4 (andamento, no task-2) |
+| 2/3 | DONE | monitor\reader.py; tests\test_reader.py | 9350bca |
+| 3/3 | DONE | monitor\database.py; tests\test_database.py; auto-bridge\bridge.yaml | 7b8c1ff |
+
+TESTES E CONFERÊNCIAS (medidos)
+- Junção: main estava em 83af826 (git pull sem novidade); merge --no-ff --no-commit sem conflito; uv run pytest com a junção sem gravar → 3 passaram, 0,20 s. Branch task-1-esqueleto-projeto mantido aqui e no GitHub.
+- Item 2, antes do reader.py: uv run pytest → erro de coleta (ModuleNotFoundError: monitor.reader). Depois → 25 passaram, 0,60 s.
+- Leitura real do laptop (uv run python, 0,5 s depois de criar o Reader): CPU 26,3 %, memória 79,1 %, 12 730,9 de 16 091,9 MB, read_at com fuso −03:00 ("Hora oficial do Brasil").
+- Item 3, antes do database.py: uv run pytest → erro de coleta (ImportError: monitor.database). Depois → 56 passaram, 5,91 s na primeira rodada e 2,31 s na segunda (o mais lento: o teste do banco travado, 0,50 s).
+- Depois dos testes: a pasta dados não existe no projeto (ls); git status limpo depois de cada push.
+- bridge.yaml: sha256 444320ee… → 1c15be39…; só a linha 31 mudou; lido com pyyaml (uv run --no-project --with pyyaml, sem tocar no projeto) → {'pasta_fora_do_git': 'dados\\'}.
+- andamento.md: sha256 56113b51… → 625ff3ad… (gravado cinco vezes no lote). ponte.md antes deste bilhete: 5b4a0888….
+- Backups em auto-bridge\x_backup\claude-code\: andamento.md, bridge.yaml e ponte.md (*.2026-12-25-lote2*).
+- Fim de linha: CRLF conferido (file) em reader.py, database.py, test_reader.py, test_database.py, bridge.yaml, andamento.md e ponte.md; ast.parse ok nos quatro .py. Os cards ficam em LF, como o Backlog.md grava.
+- backlog task list --plain no fim → TASK-2 em "Em teste"; TASK-1 em "Entregue"; TASK-3 e TASK-4 em "A fazer".
+- Antes de cada push, procura por senha, chave, token e arquivo .db ou dados/ no diff → nada (só a contagem de tokens do placar e os textos dos bilhetes).
+
+COMO O LOTE 3 DEVE USAR AS FUNÇÕES (onde pode quebrar: threads)
+- Uma conexão do sqlite3 só serve à thread que a criou (check_same_thread ficou no padrão, True). Duas formas seguras: (a) uma thread só, a do laço de 2 s, abre a conexão e faz start_session, save_reading e stop_session, e as threads do http.server só pedem a ela; ou (b) cada thread abre a sua conexão com open_database e fecha no fim. Minha sugestão: (a), com uma fila, porque o laço é quem lê e grava.
+- As gravações usam BEGIN IMMEDIATE: duas conexões não abrem duas sessões ao mesmo tempo; banco travado por mais de 5 s (timeout padrão de open_database) vira StorageError "database is locked".
+- No início do programa: open_database() e depois close_interrupted_sessions() (a função é à parte, como pedido).
+- Reader() deve ser criado uma vez, no "iniciar", e reaproveitado: cada Reader novo descarta a primeira chamada de CPU.
+
+DECISÕES TOMADAS SEM O CHAT (para aprovação)
+- Toda recusa do banco (motivo inválido, sessão inexistente ou fechada, segunda sessão, hora sem fuso, leitura impossível) é StorageError, não ValueError · o servidor trata um tipo só e mostra o motivo na página (RQ-7).
+- save_reading confere a leitura de novo (Reading, números finitos, 0 a 100, usada ≤ total) e recusa hora sem fuso · um Reading pode ser montado fora do Reader.
+- Reader aceita psutil_module (para os testes com psutil falso); sem ele, usa o psutil de verdade. Falha na primeira chamada, ao criar o Reader, também vira ReadError.
+- memory_used_mb e memory_total_mb em MiB (bytes ÷ 1 048 576); memory_used vem de virtual_memory().used e memory_percent de virtual_memory().percent.
+- Datas gravadas como texto ISO 8601 com o fuso (datetime.isoformat()).
+- Esquema: além das colunas da §5.4, um CHECK em stop_reason com os 4 motivos, NOT NULL nas colunas obrigatórias, chave estrangeira readings.session_id → sessions.id (PRAGMA foreign_keys ligado) e um índice em readings(session_id). Nenhuma tabela ou coluna nova.
+- close_interrupted_sessions usa a última leitura gravada (maior id), não a maior hora em texto · texto com fusos diferentes (mudança de horário) não ordena certo. Devolve a lista de ids fechados.
+- open_database aceita timeout (padrão 5 s), usado no teste do banco travado. Arquivo que existe e não é banco → StorageError, e o arquivo fica intacto (teste).
+- Este bilhete de volta fica sem commit: vai no item 1 do próximo lote, como no lote 1.
+
+SUGESTÕES PARA O PRÓXIMO LOTE
+- O bridge.yaml segue com execucao.porta_reservada: null; o DET escolheu a porta 8710 (já dito no lote 1).
+- O README ainda não diz que o número de CPU difere do Gerenciador de Tarefas (DET §6); cabe no lote 3.
+
+PERGUNTAS
+- Ao chat: aprova a forma (a) de uso do banco no servidor (uma thread grava)?
+- Ao dono: nenhuma.
+
+NÃO VERIFICADO
+- Disco cheio de verdade: a falha de gravação foi testada com o banco travado e com conexão fechada, não com disco cheio.
+- Laptop suspenso e mudança de horário: só coberto pelo fuso gravado em cada hora; nada medido.
+- O quadro do Backlog.md no navegador (só pelo backlog task list).
+- Placar do lote 1 conferido só por estar no git; placar deste lote ainda não existe.
+
+PLACAR DO LOTE (O4, quando o placar existir)
+| Item | Status | Custo equiv. (US$) | Tokens | Tempo | Testes | Não verificado |
+|---|---|---|---|---|---|---|
+| 1 | DONE | — | — | — | 3 passaram | — |
+| 2 | DONE | — | — | — | 25 passaram | — |
+| 3 | DONE | — | — | — | 56 passaram | disco cheio |
+| Total | 3 DONE | — | — | — | | 1 item |
+
+FIM DO BILHETE
+
+---
+
+🟪 BILHETE · Claude do chat → Claude Code
+Fase: 1 · Lote: 3
+Card: TASK-3
+Branch: task-3-pagina-monitor (sai de main)
+
+Assunto: juntar o TASK-2 ao main e entregar a primeira versão útil: servidor, página e atalho.
+Origem: chat, Project "Monitor do laptop", com o sim do dono em 25/12 15:51.
+Modo: pela ponte.
+Pasta: C:\project-claude\monitor-laptop
+DET: docs\concepcao.md (DET-01 v0.2, aprovado em 25/12/2026)
+
+LEITURA (inteiros, antes de começar)
+- docs\concepcao.md
+- docs\desenho-da-tela.html (sha256 começa com 418f4ffa; desenho aprovado pelo dono, gravado pelo chat)
+- monitor\reader.py e monitor\database.py
+- auto-bridge\knowledge-bridge\regras\trabalho.md (a junção está na §3.1)
+
+ITENS (um commit e push por item; mensagem "Fase 1 · Lote 3 · item k/4: <resumo>")
+
+1. Pendentes no git e a junção do TASK-2 · requisito: §7
+   - Arquivos: no branch task-2-leitura-banco, commit do que está fora do git: o placar do lote 2, ponte.md,
+     andamento.md, docs\desenho-da-tela.html e os cards (TASK-2 em "Entregue" e TASK-3 em "Especificar", movidos pelo
+     chat; TASK-3 vai para "Em execução" neste commit).
+   - Depois, juntar task-2-leitura-banco ao main como diz trabalho.md §3.1. O branch task-3-pagina-monitor sai do main
+     já com a junção.
+   - Escada: já existe (git e o roteiro da §3.1).
+   - Pontos tocados: o main recebe a leitura e o banco; o branch do TASK-2 não se apaga.
+   - Teste que falha antes: dispensado: sem código novo.
+   - Teste por risco: a suíte inteira, com a junção ainda sem gravar.
+   - Comando: uv run pytest
+   - Saída esperada: 56 testes passam; git log do main mostra o commit de junção.
+   - Ponto de parada: conflito ou teste falhando: desfazer a junção, parar e avisar.
+
+2. O monitoramento por trás da página · requisito: RQ-1, RQ-3, RQ-4 e RQ-7
+   - Arquivos: criar monitor\server.py (só a parte do monitoramento, ainda sem HTTP) e tests\test_server.py.
+   - Uma thread só abre o banco, lê e grava; as outras apenas pedem a ela (a forma "a" do bilhete de volta do lote 2,
+     aceita pelo chat).
+   - Ao ligar: open_database e close_interrupted_sessions. Nenhuma leitura antes do pedido de iniciar.
+   - Iniciar: fecha como interrompida a sessão que uma falha anterior tenha deixado aberta, abre a nova, cria um Reader
+     e lê a cada 2 segundos. Iniciar já lendo, ou parar já parado, não muda nada e não dá erro.
+   - Cada leitura só é avisada às páginas depois de gravada.
+   - Contagem de 30 segundos com relógio monotônico, a partir da queda da última página (ou da partida do programa, se
+     nenhuma abrir). Página de volta antes disso cancela a contagem. No fim dela: sessão fechada com page_closed, se
+     houver, e programa encerrado.
+   - ReadError ou StorageError: para a leitura, tenta fechar a sessão com error e guarda o motivo para a página. O
+     programa continua ligado, e iniciar tenta de novo.
+   - Volta de suspensão: segue do próximo ciclo, sem leituras em rajada para compensar.
+   - Escada: biblioteca padrão (threading, queue) e o código do lote 2.
+   - Pontos tocados: primeiro chamador de reader.py e database.py; as funções deles não mudam.
+   - Teste que falha antes: tests\test_server.py falha porque monitor.server não existe.
+   - Teste por risco: ligar não lê; iniciar duas vezes abre uma sessão só; leitura gravada antes do aviso; 29 segundos
+     sem página não param e 30 param; página de volta cancela; falha de leitura e de gravação; iniciar depois de falha
+     que deixou sessão aberta. Relógio e Reader falsos, banco em pasta temporária.
+   - Comando: uv run pytest
+   - Saída esperada: todos passam, sem esperar 30 segundos de verdade.
+   - Ponto de parada: se for preciso mudar reader.py ou database.py, parar e perguntar.
+
+3. Servidor HTTP e página · requisito: RQ-1, RQ-2, RQ-5, RQ-6, RQ-7 e RQ-8
+   - Arquivos: alterar monitor\server.py; criar monitor\page.html e tests\test_page.py.
+   - Servidor: http.server com threads, só em 127.0.0.1:8710. GET / (a página), GET /events (server-sent events), GET
+     /state (o estado em JSON, com o nome do programa), POST /start e POST /stop. Qualquer outro caminho: 404.
+   - /events manda, ao conectar, o estado e todas as leituras desde o último iniciar; depois, cada novidade. A cada 2
+     segundos sai ao menos um sinal, para perceber a página fechada.
+   - Segurança: Host diferente de 127.0.0.1:8710 e localhost:8710 é recusado (403). POST exige Origin deste endereço.
+     /events recusa Origin de outro site e Sec-Fetch-Site diferente de same-origin, quando vierem: outro site não pode
+     apertar o botão nem contar como página aberta. Sem CORS. Cabeçalho Content-Security-Policy que só permite o
+     próprio endereço.
+   - Página: um arquivo só, igual ao desenho aprovado (textos, cores, tamanhos, linha contínua e tracejada). Do
+     desenho, não copiar support.js, as marcações do editor nem as funções cpu e mem, que inventam números de exemplo.
+   - O botão mostra o estado que o servidor informa, nunca um palpite da página. Texto vindo do servidor entra como
+     texto, nunca como HTML. Pausa de mais de 6 segundos entre leituras quebra a linha do gráfico, sem ligar os pontos.
+   - Programa desligado com a página aberta: a faixa vermelha do desenho diz "O programa foi encerrado. Abra de novo
+     pelo abrir-monitor.cmd.", e o botão fica desativado até a conexão voltar.
+   - Escada: biblioteca padrão (http.server, json) e SVG da própria página.
+   - Pontos tocados: tests\test_server.py; nada fora de monitor e tests.
+   - Teste que falha antes: tests\test_page.py falha porque a página e os caminhos HTTP não existem.
+   - Teste por risco: GET / e recarregar não iniciam; POST sem Origin e com Origin de outro site: 403; Host estranho:
+     403; /events de outro site: 403; conexão nova recebe as leituras da sessão; queda da conexão é percebida;
+     page.html sem endereço externo. Porta livre escolhida pelo sistema e banco em pasta temporária.
+   - Comando: uv run pytest
+   - Saída esperada: todos passam.
+   - Ponto de parada: se o desenho aprovado não puder ser seguido em algum ponto, parar e perguntar.
+
+4. Atalho e README · requisito: §5.2 e §6
+   - Arquivos: criar abrir-monitor.cmd; alterar monitor\server.py (a partida por python -m monitor.server), README.md e,
+     em auto-bridge\bridge.yaml, só o campo execucao.porta_reservada: 8710.
+   - Atalho: funciona com dois cliques, de qualquer pasta. Usa o Python de .venv; se .venv não existir, roda uv sync
+     antes. A janela preta diz que o monitor está ligado e que fechá-la encerra o programa; ela se fecha sozinha no
+     fim normal e fica aberta, com o motivo, se houver erro.
+   - Partida: abre o navegador só depois de a porta estar ouvindo. Porta ocupada pelo próprio monitor (conferido por
+     /state): só abre a página e sai. Ocupada por outro programa: avisa e sai com erro.
+   - README: para que serve, como abrir, como parar, onde ficam os dados, a parada de 30 segundos e por que o número de
+     CPU pode diferir do Gerenciador de Tarefas.
+   - Escada: biblioteca padrão (webbrowser).
+   - Pontos tocados: porta_reservada passa a ser conferida pelo doctor.ps1 da cópia.
+   - Teste que falha antes: testes da partida em tests\test_server.py (porta livre, do próprio monitor e de outro).
+   - Teste por risco: os três casos da porta, com o navegador falso.
+   - Comando: uv run pytest
+   - Saída esperada: todos passam; git status limpo.
+   - Ponto de parada: não apertar iniciar no monitor de verdade nem criar leituras em dados\: quem faz isso é o dono, no
+     teste dele. Conferência com o programa ligado, só com banco em pasta temporária e outra porta.
+   - No commit deste item, mover TASK-3 para "Em teste".
+
+ONDE PODE QUEBRAR
+- A página fechada só é percebida na tentativa de envio: medir quanto tempo leva e dizer no bilhete de volta.
+- Navegador que descarta a aba escondida e laptop suspenso: ficam para o teste do dono.
+- Repositório público: conferir, antes de cada push, que não vai senha, chave nem arquivo de dados.
+
+TETO DE CUSTO
+- Sem teto: lote sem chamada paga. Medido até aqui, em custo equivalente: US$ 0,97 no lote 1 e US$ 1,47 no lote 2.
+
+CHECAGEM CRUZADA
+| Requisito do DET | Item |
+|---|---|
+| §7 | 1 |
+| RQ-1 | 2, 3 |
+| RQ-2 | 3 |
+| RQ-3 | 2 |
+| RQ-4 | 2 |
+| RQ-5 | 3 |
+| RQ-6 | 3 |
+| RQ-7 | 2, 3 |
+| RQ-8 | 3 |
+| §5.2 | 4 |
+| §6 | 4 |
+
+REGRAS DO LOTE
+- Só o que está nos itens; o resto vira sugestão no bilhete de volta.
+- Nunca se corta: lista genérica + regras_do_dominio do bridge.yaml.
+- Histórico dos dias anteriores é o TASK-4: não entra aqui.
+- Nenhuma dependência nova.
+
+REGRA DE PARADA
+- Este lote tem só estes 4 itens. Servidor, página e atalho têm no máximo 2 lotes; o que sobrar vira card.
+
+BILHETE DE VOLTA (fim da resposta e fim do ponte.md, cabeçalho "🟪 BILHETE · Claude Code → Claude do chat"; modelo em auto-bridge\knowledge-bridge\modelos\bilhete-de-volta.md)
+- Status por item, arquivo e commit; testes e conferências medidos; decisões tomadas; sugestões; perguntas; "não verificado".
+
+FIM DO BILHETE

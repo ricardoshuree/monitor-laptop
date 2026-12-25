@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Monitor do laptop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1b57b0}a:hover{color:#123e80}
+button:focus-visible{outline:3px solid #17202a;outline-offset:3px}
+</style>
+</helmet>
+<div style="min-height: 800px; box-sizing: border-box; background: #eef1f4; color: #17202a; font-family: 'Segoe UI', system-ui, sans-serif; padding: 40px 32px">
+<div style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 30px; line-height: 1.2; font-weight: 600">Monitor do laptop</h1>
+<p aria-live="polite" style="margin: 0; font-size: 18px; line-height: 1.4; color: #46525f">{{status}}</p>
+</div>
+<button type="button" onClick="{{toggle}}" style="min-width: 176px; min-height: 60px; padding: 0 32px; border: 2px solid #17202a; border-radius: 8px; font-family: inherit; font-size: 22px; font-weight: 600; cursor: pointer; background: {{btnBg}}; color: {{btnInk}}">{{btnLabel}}</button>
+</div>
+
+<sc-if value="{{hasError}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="background: #fdeceb; border: 1px solid #a3231c; border-radius: 8px; padding: 16px 20px; font-size: 18px; line-height: 1.45; color: #7c1a15"><strong>A leitura parou.</strong> Não foi possível gravar: o banco está travado por outro programa (database is locked). As leituras anteriores estão salvas. Aperte Iniciar para tentar de novo.</div>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px">
+<div style="background: #ffffff; border-radius: 8px; padding: 24px 28px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #1b57b0">CPU</h2>
+<div style="font-size: 76px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums">{{cpuNow}}</div>
+<div style="font-size: 16px; line-height: 1.4; color: #46525f">{{cpuDetail}}</div>
+</div>
+<div style="background: #ffffff; border-radius: 8px; padding: 24px 28px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #a84a06">Memória</h2>
+<div style="font-size: 76px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums">{{memNow}}</div>
+<div style="font-size: 16px; line-height: 1.4; color: #46525f">{{memDetail}}</div>
+</div>
+</div>
+
+<div style="background: #ffffff; border-radius: 8px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Desde o último Iniciar</h2>
+<div style="display: flex; gap: 24px; font-size: 16px">
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 26px; height: 0; border-top: 4px solid #1b57b0"></span>CPU</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 26px; height: 0; border-top: 4px dashed #a84a06"></span>Memória</div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px 10px">
+<div style="height: 260px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 14px; line-height: 1; color: #46525f"><span>100%</span><span>50%</span><span>0%</span></div>
+<div style="position: relative; height: 260px">
+<svg role="img" aria-label="Gráfico de linhas com o uso de CPU e memória, de 0 a 100%" viewBox="0 0 1000 260" preserveAspectRatio="none" style="display: block; width: 100%; height: 260px">
+<path d="M0 1H1000M0 130H1000M0 259H1000" stroke="#cfd6dd" stroke-width="1" fill="none" vector-effect="non-scaling-stroke"></path>
+<path d="{{memPath}}" stroke="#a84a06" stroke-width="3" stroke-dasharray="9 5" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"></path>
+<path d="{{cpuPath}}" stroke="#1b57b0" stroke-width="3" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"></path>
+</svg>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 0; right: 0; top: 76px; text-align: center; font-size: 18px; color: #46525f"><span style="background: #ffffff; padding: 4px 12px">O gráfico aparece quando você apertar Iniciar.</span></div>
+</sc-if>
+</div>
+<span></span>
+<div style="display: flex; justify-content: space-between; min-height: 18px; font-size: 14px; color: #46525f; font-variant-numeric: tabular-nums"><span>{{timeStart}}</span><span>{{timeEnd}}</span></div>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"modo":{"editor":"enum","options":["parado","lendo","erro"],"default":"parado"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const modo = (props && props.modo) || 'parado';
+    this.state = {
+      running: modo === 'lendo',
+      error: modo === 'erro',
+      n: modo === 'parado' ? 0 : 96,
+      start: new Date(2026, 11, 25, 15, 40, 10).getTime()
+    };
+    this.toggle = this.toggle.bind(this);
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  toggle() {
+    clearInterval(this.timer);
+    if (this.state.running) { this.setState({ running: false }); return; }
+    this.setState({ running: true, error: false, n: 1, start: Date.now() });
+    this.timer = setInterval(() => this.setState((s) => ({ n: s.n + 1 })), 2000);
+  }
+  cpu(i) {
+    const pico = i % 47 > 30 && i % 47 < 38 ? 34 : 0;
+    return Math.max(3, Math.min(97, 24 + 9 * Math.sin(i / 4) + 6 * Math.sin(i * 1.7) + pico));
+  }
+  mem(i) { return 71 + 4 * Math.sin(i / 19) + 0.6 * Math.sin(i * 0.9); }
+  path(f, n) {
+    if (n < 1) return 'M0 0';
+    const span = Math.max(n - 1, 30);
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      d += (i ? 'L' : 'M') + ((i / span) * 1000).toFixed(1) + ' ' + (259 - f.call(this, i) * 2.58).toFixed(1);
+    }
+    return d;
+  }
+  renderVals() {
+    const { running, error, n, start } = this.state;
+    const fmt = (v) => v.toFixed(0) + '%';
+    const hora = (t) => new Date(t).toLocaleTimeString('pt-BR');
+    const seg = Math.max(0, (n - 1) * 2);
+    const dur = Math.floor(seg / 60) + ' min ' + String(seg % 60).padStart(2, '0') + ' s';
+    const last = n - 1;
+    let status = 'Parado. Nada está sendo lido.';
+    if (running) status = 'Lendo há ' + dur;
+    else if (error) status = 'Parado por erro, depois de ' + dur;
+    else if (n > 0) status = 'Parado. A última sessão durou ' + dur;
+    return {
+      toggle: this.toggle,
+      status,
+      hasError: error,
+      isEmpty: n === 0,
+      btnLabel: running ? 'Parar' : 'Iniciar',
+      btnBg: running ? '#ffffff' : '#17202a',
+      btnInk: running ? '#17202a' : '#ffffff',
+      cpuNow: n ? fmt(this.cpu(last)) : '–',
+      memNow: n ? fmt(this.mem(last)) : '–',
+      cpuDetail: !n ? 'sem leitura' : running ? 'em uso agora' : 'na última leitura',
+      memDetail: !n ? 'sem leitura' : (this.mem(last) * 0.157).toFixed(1).replace('.', ',') + ' de 15,7 GB ' + (running ? 'em uso agora' : 'na última leitura'),
+      cpuPath: this.path(this.cpu, n),
+      memPath: this.path(this.mem, n),
+      timeStart: n ? hora(start) : '',
+      timeEnd: n ? hora(start + Math.max(n - 1, 30) * 2000) : ''
+    };
+  }
+}
+</script>
+</body>
+</html>
