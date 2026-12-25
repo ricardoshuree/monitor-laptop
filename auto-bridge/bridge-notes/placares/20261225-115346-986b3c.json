@@ -1,0 +1,103 @@
+{
+  "execucao": {
+    "id": "20261225-115346-986b3c",
+    "etapa": "Fase 1",
+    "lote": "1",
+    "inicio": "2026-12-25T11:53:46-03:00",
+    "fim": "2026-12-25T11:57:11-03:00",
+    "estado": "terminado",
+    "origem": null
+  },
+  "lote": {
+    "custo_usd_equivalente": 0.9729594000000001,
+    "tokens": {
+      "entrada": 54,
+      "saida": 14426,
+      "cache_criado": 53028,
+      "cache_lido": 1299302
+    },
+    "turnos": 28,
+    "duration_ms": 199913,
+    "duration_api_ms": 141156,
+    "modelo": "claude-opus-5-5",
+    "teto_lote_usd": null,
+    "acima_do_teto": null,
+    "custo_fechamento_usd": 0.150272,
+    "custo_fechamento_motivo": null
+  },
+  "itens": [
+    {
+      "hash": "013d306",
+      "item": 1,
+      "mensagem": "Fase 1 · Lote 1 · item 1/2: cards TASK-1 a TASK-4 e concepção no git",
+      "arquivos": [
+        ".gitignore",
+        "auto-bridge/bridge-notes/andamento.md",
+        "auto-bridge/bridge-notes/backlog/tasks/task-1 - Esqueleto-do-projeto.md",
+        "auto-bridge/bridge-notes/backlog/tasks/task-2 - Leitura-de-CPU-e-memória-gravada-no-banco.md",
+        "auto-bridge/bridge-notes/backlog/tasks/task-3 - Página-com-o-botão-iniciar-parar-e-o-gráfico.md",
+        "auto-bridge/bridge-notes/backlog/tasks/task-4 - Histórico-dos-dias-anteriores.md",
+        "auto-bridge/bridge-notes/ponte.md",
+        "docs/concepcao.md"
+      ],
+      "linhas_mais": 344,
+      "linhas_menos": 0,
+      "custo_usd": 0.486662,
+      "custo_motivo": null
+    },
+    {
+      "hash": "7205e7d",
+      "item": 2,
+      "mensagem": "Fase 1 · Lote 1 · item 2/2: esqueleto do projeto com um teste que passa",
+      "arquivos": [
+        "README.md",
+        "auto-bridge/bridge-notes/CLAUDE.md",
+        "auto-bridge/bridge-notes/andamento.md",
+        "auto-bridge/bridge-notes/backlog/tasks/task-1 - Esqueleto-do-projeto.md",
+        "auto-bridge/bridge.yaml",
+        "monitor/__init__.py",
+        "pyproject.toml",
+        "tests/test_skeleton.py",
+        "uv.lock"
+      ],
+      "linhas_mais": 167,
+      "linhas_menos": 6,
+      "custo_usd": 0.336025,
+      "custo_motivo": null
+    }
+  ],
+  "testes": [
+    {
+      "comando": "timeout 590 uv run pytest 2>&1 | tail -15",
+      "resumo": "1 failed, 2 passed in 0.64s",
+      "erro": false,
+      "hora": "2026-12-25T11:55:32-03:00"
+    },
+    {
+      "comando": "mkdir -p monitor && : > monitor/__init__.py && timeout 590 uv run pytest 2>&1 | tail -6; uv run pyt…",
+      "resumo": "3 passed in 0.25s",
+      "erro": false,
+      "hora": "2026-12-25T11:55:39-03:00"
+    }
+  ],
+  "contador": {
+    "custo_usd": 0.972959,
+    "chamadas": 28,
+    "chamadas_subagente": 0,
+    "custo_sdk_usd": 0.9729594000000001,
+    "custo_sdk_proprio_usd": 0.9729594000000001,
+    "diferenca_usd": -0.0,
+    "continuacao": false,
+    "motivo": null
+  },
+  "fonte": {
+    "execucao": "ponte (estado.json e pedido.json)",
+    "lote": "sdk (estado.json)",
+    "teto": "estado.json (limites_lote: custo.teto_lote_usd no início do lote)",
+    "itens": "git · commits por hash (commit_inicio..commit_fim do estado.json)",
+    "testes": "eventos (eventos.jsonl)",
+    "versao_esquema": 1,
+    "contador": "custo.json (contador do evento api_request, comparado no fim com o custo final do SDK)",
+    "custo_por_item": "eventos (custo_usd do evento commit: o acumulado do contador naquele momento) e custo.json (custo final do contador)"
+  }
+}

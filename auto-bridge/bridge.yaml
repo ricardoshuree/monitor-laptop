@@ -23,7 +23,7 @@ mcp:
   servidor: "ponte-monitor"          # chave no claude_desktop_config.json; único por projeto (ex.: ponte-marketing)
   prefixo_tools: "ponte_ml_" # vira <prefixo>entregar, <prefixo>andamento... (ex.: ponte_mkt_)
 execucao:
-  comando_testes: "<comando de testes do projeto>"  # ex.: poetry run pytest; roda na raiz do projeto
+  comando_testes: "uv run pytest"  # ex.: poetry run pytest; roda na raiz do projeto
   timeout_testes_s: 590             # testes sempre em primeiro plano, com este limite
   porta_reservada: null             # porta do app do projeto, se houver (ex.: 8700)
   porta_observa: 8702               # porta do módulo observa deste projeto, única por máquina (ex.: 8701)
