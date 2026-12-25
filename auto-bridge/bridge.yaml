@@ -25,7 +25,7 @@ mcp:
 execucao:
   comando_testes: "uv run pytest"  # ex.: poetry run pytest; roda na raiz do projeto
   timeout_testes_s: 590             # testes sempre em primeiro plano, com este limite
-  porta_reservada: null             # porta do app do projeto, se houver (ex.: 8700)
+  porta_reservada: 8710             # porta do app do projeto, se houver (ex.: 8700)
   porta_observa: 8702               # porta do módulo observa deste projeto, única por máquina (ex.: 8701)
 dados:
   pasta_fora_do_git: "dados\\"     # pasta de dados que nunca é versionada (ex.: "dados\\"), se houver

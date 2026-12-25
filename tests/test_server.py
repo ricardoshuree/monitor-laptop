@@ -457,3 +457,134 @@ def test_service_start_fails_if_database_cannot_open(tmp_path):
     service = MonitorService(not_a_dir / "monitor.db", reader_factory=ReaderFactory())
     with pytest.raises(database.StorageError):
         service.start()
+
+
+# --- a partida por python -m monitor.server (os três casos da porta) -----------------------------------------------
+
+
+def free_port() -> int:
+    with __import__("socket").socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class FakeBrowser:
+    """Navegador falso: guarda o endereço e confere, na hora, que a porta já responde."""
+
+    def __init__(self) -> None:
+        self.opened: list[str] = []
+        self.answered: list[dict | None] = []
+
+    def __call__(self, url: str) -> bool:
+        import http.client
+        import json
+        from urllib.parse import urlsplit
+
+        self.opened.append(url)
+        parts = urlsplit(url)
+        try:
+            conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=5)
+            conn.request("GET", "/state")
+            self.answered.append(json.loads(conn.getresponse().read()))
+            conn.close()
+        except OSError:
+            self.answered.append(None)
+        return True
+
+
+def test_main_with_free_port_opens_browser_after_listening(tmp_path):
+    from monitor import server as server_module
+
+    port = free_port()
+    db_path = tmp_path / "dados" / "monitor.db"
+    browser = FakeBrowser()
+    lines: list[str] = []
+    factory = ReaderFactory()
+    code = server_module.main(
+        port=port, db_path=db_path, browser=browser, reader_factory=factory, grace=0.5, out=lines.append
+    )
+    assert code == 0
+    assert browser.opened == [f"http://127.0.0.1:{port}"]
+    assert browser.answered[0]["app"] == server_module.APP_NAME
+    assert browser.answered[0]["state"]["running"] is False
+    assert factory.created == []  # ligar não lê
+    text = "\n".join(lines)
+    assert "ligado" in text
+    assert "fechar esta janela encerra o programa" in text.lower()
+    assert db_path.exists()
+
+
+def test_main_with_port_of_own_monitor_only_opens_page(tmp_path):
+    from monitor import server as server_module
+
+    running_db = tmp_path / "primeiro" / "monitor.db"
+    service = MonitorService(running_db, reader_factory=ReaderFactory(), interval=0.05, grace=30.0)
+    service.start()
+    httpd = server_module.make_server(service, "127.0.0.1", 0)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        second_db = tmp_path / "segundo" / "monitor.db"
+        browser = FakeBrowser()
+        lines: list[str] = []
+        code = server_module.main(port=port, db_path=second_db, browser=browser, out=lines.append)
+        assert code == 0
+        assert browser.opened == [f"http://127.0.0.1:{port}"]
+        assert not second_db.parent.exists()  # o segundo não abre banco nem fecha a sessão do primeiro
+        assert "já está ligado" in "\n".join(lines)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        service.shutdown()
+
+
+def test_main_with_port_of_other_program_warns_and_fails(tmp_path):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from monitor import server as server_module
+
+    class Other(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"outro programa"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    other = ThreadingHTTPServer(("127.0.0.1", 0), Other)
+    other.allow_reuse_address = False
+    port = other.server_address[1]
+    thread = threading.Thread(target=other.serve_forever, daemon=True)
+    thread.start()
+    try:
+        db_path = tmp_path / "dados" / "monitor.db"
+        browser = FakeBrowser()
+        lines: list[str] = []
+        code = server_module.main(port=port, db_path=db_path, browser=browser, out=lines.append)
+        assert code == 1
+        assert browser.opened == []
+        assert not db_path.parent.exists()
+        assert str(port) in "\n".join(lines)
+        assert "outro programa" in "\n".join(lines)
+    finally:
+        other.shutdown()
+        other.server_close()
+
+
+def test_main_when_database_cannot_open_fails_with_reason(tmp_path):
+    from monitor import server as server_module
+
+    not_a_dir = tmp_path / "arquivo"
+    not_a_dir.write_text("x")
+    browser = FakeBrowser()
+    lines: list[str] = []
+    code = server_module.main(
+        port=free_port(), db_path=not_a_dir / "monitor.db", browser=browser, out=lines.append
+    )
+    assert code == 1
+    assert browser.opened == []
+    assert "banco" in "\n".join(lines)

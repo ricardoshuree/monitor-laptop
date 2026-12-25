@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import queue
 import sqlite3
 import sys
 import threading
 import time
+import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -603,3 +605,78 @@ class MonitorRequestHandler(BaseHTTPRequestHandler):
         data = json.dumps(event, ensure_ascii=False)
         self.wfile.write(f"data: {data}\n\n".encode("utf-8"))
         self.wfile.flush()
+
+
+# --- a partida: python -m monitor.server (DET-01 §5.2 e §6) --------------------------------------------------------
+
+
+def probe_port(port: int, timeout: float = 2.0) -> str:
+    """Quem ocupa a porta: "monitor" (este programa, conferido por /state) ou "other"."""
+    try:
+        conn = http.client.HTTPConnection(HOST, port, timeout=timeout)
+        try:
+            conn.request("GET", "/state", headers={"Host": f"{HOST}:{port}"})
+            response = conn.getresponse()
+            data = json.loads(response.read().decode("utf-8"))
+        finally:
+            conn.close()
+    except (OSError, ValueError, http.client.HTTPException):
+        return "other"
+    if isinstance(data, dict) and data.get("app") == APP_NAME:
+        return "monitor"
+    return "other"
+
+
+def main(
+    port: int = PORT,
+    db_path: str | Path | None = None,
+    browser: Callable[[str], object] = webbrowser.open,
+    reader_factory: Callable[[], Reader] = Reader,
+    grace: float = PAGE_GRACE_SECONDS,
+    out: Callable[[str], None] = print,
+) -> int:
+    """Liga o monitor e abre a página; devolve 0 no fim normal e 1 com erro (o motivo vai para out)."""
+    url = f"http://{HOST}:{port}"
+    service = MonitorService(db_path, reader_factory=reader_factory, grace=grace)
+    # A porta vem antes do banco: um segundo monitor não pode abrir o banco nem fechar a sessão do primeiro.
+    try:
+        httpd = make_server(service, HOST, port)
+    except OSError as exc:
+        if probe_port(port) == "monitor":
+            out(f"O monitor já está ligado em {url}. Abrindo a página.")
+            browser(url)
+            return 0
+        out(f"A porta {port} está ocupada por outro programa ({exc}).")
+        out("Feche esse programa e abra o monitor de novo.")
+        return 1
+    serving = False
+    try:
+        try:
+            service.start()
+        except StorageError as exc:
+            out(f"Não foi possível abrir o banco de dados: {exc}")
+            return 1
+        thread = threading.Thread(target=httpd.serve_forever, name="monitor-http", daemon=True)
+        thread.start()
+        serving = True
+        out(f"Monitor do laptop ligado em {url}")
+        out("A leitura só começa quando você apertar Iniciar na página.")
+        out("Fechar esta janela encerra o programa.")
+        browser(url)
+        try:
+            # Espera em passos curtos: no Windows, uma espera sem prazo não deixa o Ctrl+C interromper.
+            while not service.wait_until_exit(0.5):
+                pass
+            out(f"Monitor encerrado: {grace:g} segundos sem nenhuma página aberta.")
+        except KeyboardInterrupt:
+            service.shutdown()
+            out("Monitor encerrado pelo Ctrl+C.")
+        return 0
+    finally:
+        if serving:
+            httpd.shutdown()
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
