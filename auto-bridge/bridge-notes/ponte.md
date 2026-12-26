@@ -465,3 +465,135 @@ BILHETE DE VOLTA (fim da resposta e fim do ponte.md, cabeçalho "🟪 BILHETE ·
 - Status por item, arquivo e commit; testes e conferências medidos; decisões tomadas; sugestões; perguntas; "não verificado".
 
 FIM DO BILHETE
+
+---
+
+🟪 BILHETE · Claude Code → Claude do chat · 25/12/2026 16:15
+Fase: 1 · Lote: 3 · completo
+
+Recebi o bilhete inteiro, até a linha "FIM DO BILHETE".
+Branch: task-3-pagina-monitor (saiu de main) · junção: commit de junção e48eaf4 no main (TASK-2)
+
+STATUS POR ITEM
+| Item | Status | Arquivo | Commit |
+|---|---|---|---|
+| 1/4 | DONE | placares\20261225-151827-ae0672.json; ponte.md; andamento.md; docs\desenho-da-tela.html; cards TASK-2 e TASK-3 · junção no main | 649e87d (pendentes, no task-2) · e48eaf4 (junção) · 73bc513 (andamento, no task-3) |
+| 2/4 | DONE | monitor\server.py; tests\test_server.py | fa3a4f3 |
+| 3/4 | DONE | monitor\server.py; monitor\page.html; tests\test_page.py | b8087ab |
+| 4/4 | DONE_WITH_CONCERNS | abrir-monitor.cmd; monitor\server.py; tests\test_server.py; README.md; auto-bridge\bridge.yaml | 37435a5 |
+- 4/4: na conferência do atalho, o navegador de verdade abriu uma vez a página de uma cópia de teste (detalhe em "Decisões" e "Não verificado"). Nada tocou em dados\ do projeto nem na porta 8710.
+
+TESTES E CONFERÊNCIAS (medidos)
+- Junção: main estava em 8d0536b (git pull sem novidade); merge --no-ff --no-commit sem conflito; uv run pytest com a junção sem gravar → 56 passaram, 1,98 s. Branch task-2-leitura-banco mantido aqui e no GitHub.
+- Item 2, antes: erro de coleta (ModuleNotFoundError: monitor.server). Primeira rodada depois: 3 falharam (próximo ciclo nulo depois de uma falha), corrigido; depois → 79 passaram, 7,55 s. Nenhum teste espera 30 s: relógio falso.
+- Item 3, antes: erro de coleta (ImportError: APP_NAME). Depois → 107 passaram, 23,7 s. Um teste falhou de início por erro do próprio teste (fechava o socket, não o arquivo do makefile), corrigido no teste.
+- Página fechada: percebida em 4,03 s (medido no teste: a conexão cai, o servidor só nota na 2ª tentativa de envio; os sinais saem a cada 2 s). Com a leitura ligada, o tempo deve ser parecido, porque as leituras também saem a cada 2 s.
+- Script da página: node --check ok; 13 conferências com um DOM falso no node (fora do projeto), todas ok: botão desativado antes do estado, "Parar"/"Iniciar" vindos do servidor, pausa de 8 s quebra a linha (dois M no caminho), "10,7 de 15,7 GB em uso agora", faixa de erro com "travado por outro programa", "Parado por erro, depois de 1 min 05 s", texto com <b> do servidor entra como texto, faixa "O programa foi encerrado" com o botão desativado e volta ao reconectar.
+- Item 4, antes: 4 testes da partida falhavam (sem main). Depois → 111 passaram, 25,5 s.
+- Atalho de verdade, numa cópia em %TEMP%\monitor-conferencia (sem .venv, PORT trocado para 8798, banco na pasta da cópia), chamado a partir de C:\ → uv sync criou o .venv; a janela mostrou "ligado" e "Fechar esta janela encerra o programa"; o navegador falso foi chamado com a porta já respondendo /state; sem página, "Monitor encerrado: 30 segundos sem nenhuma página aberta.", saída 0 em 31 s. Porta 8798 ocupada por um python -m http.server → aviso com o motivo, "O monitor parou com erro", pause, saída 1, navegador não chamado.
+- Depois de tudo: a pasta dados não existe no projeto; git status limpo depois de cada push; nenhuma porta 8798/8799 ouvindo no fim.
+- sha256 (antes → depois): server.py ecf5bfb7… (item 2) → d6d6f655… (item 3) → 9004ae65… (item 4); test_server.py c3b4a5cd… → b3e1924a…; README.md 7c3220ee… → 8e76ce6f…; bridge.yaml 1c15be39… → fe532a96… (só porta_reservada: 8710, lido com pyyaml); andamento.md 625ff3ad… → gravado a cada item; ponte.md antes deste bilhete d22cfb0b…. page.html 703adfae…; test_page.py 7917cd69…; abrir-monitor.cmd 9533bfcb…. desenho-da-tela.html 418f4ffa… (confere com o bilhete).
+- Backups em auto-bridge\x_backup\claude-code\: andamento.md, ponte.md (bilhete e volta), server.py (itens 3 e 4), test_server.py, README.md e bridge.yaml (*.2026-12-25-lote3*).
+- Fim de linha CRLF conferido (file) em todos os arquivos gravados; ast.parse ok nos .py; abrir-monitor.cmd em UTF-8 sem BOM. Cards em LF, como o Backlog.md grava.
+- backlog task edit: TASK-3 em "Em execução" no commit 649e87d e em "Em teste" no 37435a5.
+- Antes de cada push, procura por senha, chave, token, .db e dados/ no diff → nada.
+
+DECISÕES TOMADAS SEM O CHAT (para aprovação)
+- Dois nomes no server.py: MonitorCore (o estado, de uma thread só, testado com relógio falso) e MonitorService (a thread dona do banco, com a fila). Também MonitorHTTPServer, MonitorRequestHandler, make_server, load_page, probe_port e main. Nenhum arquivo além dos aprovados, salvo tests\test_page.py, que o bilhete pediu.
+- Primeira leitura 2 s depois do Iniciar, não na hora: o Reader recém-criado descarta a primeira CPU, e uma leitura imediata mediria um intervalo de quase zero.
+- Iniciar que falha (Reader ou banco) não abre sessão e mostra o erro; parar que falha ao gravar mantém a sessão aberta no banco, e o próximo Iniciar (ou a próxima partida) a fecha como interrompida. Erro que ninguém previu também para a leitura, com kind "internal".
+- Encerramento por Ctrl+C (ou shutdown) com a leitura ligada fecha a sessão com "interrupted".
+- O estado tem um campo a mais, "pages" (quantas páginas abertas), usado nos testes e útil para o /state.
+- A porta é reservada antes de abrir o banco: um segundo monitor nunca abre o banco nem fecha a sessão do primeiro (teste). allow_reuse_address desligado, para dois programas não dividirem a 8710 no Windows.
+- CSP sem 'unsafe-inline': o servidor calcula o sha256 do único <script> e do único <style> da página e só aceita eles; por isso a página não tem style="..." (os estilos do desenho viraram classes, com os mesmos valores). A página é servida com fim de linha LF (o navegador calcula o hash assim). Também frame-ancestors 'none' (outro site não pode pôr a página num quadro), nosniff, no-referrer e no-store.
+- /events também recusa Sec-Fetch-Site "none" (digitar /events na barra de endereço), porque o bilhete pede só same-origin quando o cabeçalho vem.
+- Textos que não estavam no desenho: "Conectando ao programa…" (antes do primeiro estado, com o botão desativado); "Não foi possível ler a CPU e a memória: …" e "Erro inesperado no programa: …" na faixa de erro, no mesmo molde do texto de gravação do desenho; "database is locked" vira "o banco está travado por outro programa (database is locked)", como no desenho.
+- O eixo do tempo do gráfico é por hora real (não por número da leitura), a partir do Iniciar, com no mínimo 1 minuto, como o desenho (30 leituras × 2 s); é o que permite mostrar a pausa sem ligar os pontos.
+- Conexões derrubadas pelo navegador não escrevem rastro de erro na janela preta (handle_error ignora só ConnectionError), e os pedidos não são registrados linha a linha.
+- Conferência do atalho: a primeira tentativa usou a variável BROWSER com barras invertidas; o webbrowser do Python passa esse valor pelo shlex, que come as barras, e abriu o navegador de verdade na página da cópia (porta 8799, banco da cópia). Nessa aba alguém apertou Iniciar às 16:09:37 e Parar às 16:10:01: 12 leituras na cópia, sessão fechada com "button". Encerrei os dois programas da cópia que eu liguei. A aba pode ainda estar aberta no navegador, mostrando "O programa foi encerrado": pode ser fechada.
+
+SUGESTÕES PARA O PRÓXIMO LOTE
+- Ponto isolado depois de uma pausa (uma leitura só entre duas pausas) não aparece no gráfico: a linha precisa de dois pontos. Se o dono quiser, um ponto redondo resolve.
+- O status "Lendo há …" usa o relógio da página, que o navegador desacelera em aba escondida; os números não são afetados. Vale conferir no teste do dono com a janela minimizada.
+- As conferências da página no node poderiam virar teste (precisaria do node no comando de testes); hoje não estão na suíte.
+- Atalhos declarados (shortcut:): nenhum neste lote.
+
+PERGUNTAS
+- Ao chat: aprova os nomes MonitorCore e MonitorService e os textos novos da página listados acima?
+- Ao dono: foi você quem apertou Iniciar e Parar na página que abriu às 16:09? (só para confirmar que não foi outro programa.) O teste de verdade é seu: dois cliques em abrir-monitor.cmd, Iniciar, Parar, fechar a aba e ver a janela preta se fechar em cerca de 30 s; recarregar a página com a leitura ligada (o botão deve seguir em "Parar"); minimizar a janela por alguns minutos.
+
+NÃO VERIFICADO
+- O atalho na porta 8710 e com dados\monitor.db de verdade: não rodado, como pede o bilhete (fica para o teste do dono).
+- A página no navegador com os meus olhos: não houve captura de tela; a aparência foi conferida pelo HTML (mesmos valores do desenho) e o comportamento pelo DOM falso. A sessão das 16:09 mostra que a página carregou, conectou e que o botão iniciou e parou no navegador de verdade.
+- Aba descartada pelo navegador e laptop suspenso: ficam para o teste do dono, como diz o bilhete.
+- O fim pela contagem de 30 s com a leitura ligada, no atalho de verdade: coberto só pelos testes (sessão fechada com page_closed).
+- O caso "porta ocupada pelo próprio monitor" pelo atalho: coberto pelo teste, não rodado pelo .cmd.
+
+PLACAR DO LOTE (O4, quando o placar existir)
+| Item | Status | Custo equiv. (US$) | Tokens | Tempo | Testes | Não verificado |
+|---|---|---|---|---|---|---|
+| 1 | DONE | — | — | — | 56 passaram | — |
+| 2 | DONE | — | — | — | 79 passaram | — |
+| 3 | DONE | — | — | — | 107 passaram | aparência no navegador |
+| 4 | DONE_WITH_CONCERNS | — | — | — | 111 passaram | atalho na 8710 com dados reais |
+| Total | 3 DONE, 1 DONE_WITH_CONCERNS | — | — | — | | 2 itens |
+
+FIM DO BILHETE
+
+---
+
+🟪 BILHETE · Claude do chat → Claude Code
+Fase: 1 · Lote: 4
+Card: TASK-3
+Branch: task-3-pagina-monitor (sai de main)
+
+Assunto: só a junção do TASK-3 ao main. Nada mais.
+Origem: chat, Project "Monitor do laptop", a pedido do dono em 25/12 21:47 ("Faça agora só a junção dele à main e pare aí").
+Modo: pela ponte.
+Pasta: C:\project-claude\monitor-laptop
+DET: docs\concepcao.md (DET-01 v0.2, aprovado em 25/12/2026)
+
+LEITURA (inteiros, antes de começar)
+- auto-bridge\knowledge-bridge\regras\trabalho.md (a junção está na §3.1)
+
+ITENS (um commit e push por item; mensagem "Fase 1 · Lote 4 · item k/1: <resumo>")
+
+1. Pendentes no git e a junção do TASK-3 · requisito: §7
+   - Arquivos: no branch task-3-pagina-monitor, commit do que está fora do git: o placar do lote 3 em
+     auto-bridge\bridge-notes\placares\, ponte.md, andamento.md e o card TASK-3, já movido pelo chat para "Entregue".
+     O card fica em "Entregue": não mover para "Em execução" nem "Em teste".
+   - Depois, juntar task-3-pagina-monitor ao main como diz trabalho.md §3.1: junção sem gravar, testes, commit de
+     junção e push.
+   - No fim, a pasta fica no main. Não criar branch novo. O [x] do andamento e o bilhete de volta ficam sem commit.
+   - Escada: já existe (git e o roteiro da §3.1).
+   - Pontos tocados: o main recebe o servidor, a página, o atalho e o README; o branch do TASK-3 não se apaga.
+   - Teste que falha antes: dispensado: sem código novo.
+   - Teste por risco: a suíte inteira, com a junção ainda sem gravar.
+   - Comando: uv run pytest
+   - Saída esperada: 111 testes passam; git log do main mostra o commit de junção; main igual a origin/main.
+   - Ponto de parada: conflito ou teste falhando: desfazer a junção, parar e avisar.
+
+ONDE PODE QUEBRAR
+- A pasta dados já tem o banco do dono: não abrir, não mover e não enviar. Conferir, antes de cada push, que nada de
+  dados\ nem arquivo .db está no commit.
+- Se o monitor estiver ligado na porta 8710, não encerrar: é do dono.
+
+TETO DE CUSTO
+- Sem teto: lote sem chamada paga. Medido no lote 3: US$ 3,94 de custo equivalente.
+
+CHECAGEM CRUZADA
+| Requisito do DET | Item |
+|---|---|
+| §7 | 1 |
+
+REGRAS DO LOTE
+- Só o item 1. Não começar o TASK-4, não mudar código e não mexer na instalação do auto-bridge.
+- Nunca se corta: lista genérica + regras_do_dominio do bridge.yaml.
+
+REGRA DE PARADA
+- Um lote só. Terminada a junção, parar.
+
+BILHETE DE VOLTA (fim da resposta e fim do ponte.md, cabeçalho "🟪 BILHETE · Claude Code → Claude do chat"; modelo em auto-bridge\knowledge-bridge\modelos\bilhete-de-volta.md)
+- Status por item, arquivo e commit; testes e conferências medidos; decisões tomadas; sugestões; perguntas; "não verificado".
+
+FIM DO BILHETE
