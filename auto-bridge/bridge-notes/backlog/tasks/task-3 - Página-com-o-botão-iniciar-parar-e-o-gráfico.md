@@ -1,10 +1,10 @@
 ---
 id: TASK-3
 title: Página com o botão iniciar/parar e o gráfico
-status: Em execução
+status: Entregue
 assignee: []
 created_date: '2026-12-25T14:54:34Z'
-updated_date: '2026-12-25T18:52:04Z'
+updated_date: '2026-12-25T19:15:45Z'
 labels: []
 dependencies: []
 ordinal: 3000
